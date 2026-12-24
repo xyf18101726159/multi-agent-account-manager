@@ -5,11 +5,15 @@ mod doc_extract;
 mod extensions;
 mod group_orchestrator;
 mod group_transport;
+mod handover;
 mod hot_update;
 #[cfg(desktop)]
 mod im_channel;
+mod jobcards;
 #[cfg(desktop)]
 mod mcp_bridge;
+mod mk_settings;
+mod msg_cache;
 mod note_agent;
 mod observability;
 mod platform;
@@ -24,11 +28,13 @@ mod providers;
 mod proxy_bridge;
 mod self_hosted_sync;
 mod session_manager;
+mod shared;
 mod singbox_sidecar;
 mod site_adapters;
 mod storage;
 mod sync_bundle;
 mod updater;
+mod vault;
 mod welfare;
 
 use platform::ProxyTestResult;
@@ -63,6 +69,92 @@ static MANAGER_UI_MOUNTED: AtomicBool = AtomicBool::new(false);
 struct TrayItems {
   toggle: tauri::menu::MenuItem<tauri::Wry>,
   quit: tauri::menu::MenuItem<tauri::Wry>,
+}
+
+#[tauri::command]
+async fn fleet_overview(
+  mgr: State<'_, Arc<SessionManager>>,
+) -> Result<Vec<crate::session_manager::FleetAccount>, String> {
+  mgr.fleet_overview().await
+}
+
+#[tauri::command]
+async fn sentinel_status(
+  mgr: State<'_, Arc<SessionManager>>,
+) -> Result<Vec<crate::session_manager::SentinelAccountStatus>, String> {
+  Ok(mgr.sentinel_status().await)
+}
+
+#[tauri::command]
+async fn stage_fetch_history(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  account_key: AccountKey,
+  session_id: String,
+  limit: Option<usize>,
+) -> Result<Vec<crate::protocol_muse::MuseHistoryMessage>, String> {
+  mgr.stage_fetch_history(&app, &account_key, &session_id, limit.unwrap_or(60)).await
+}
+
+#[tauri::command]
+async fn stage_send(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  account_key: AccountKey,
+  session_id: Option<String>,
+  text: String,
+  attachments: Option<Vec<crate::protocol_client::DirectUploadAttachment>>,
+) -> Result<crate::session_manager::StageSendResult, String> {
+  mgr.stage_send(&app, &account_key, session_id, &text, &attachments.unwrap_or_default()).await
+}
+
+#[tauri::command]
+async fn stage_resolve_approval(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  account_key: AccountKey,
+  session_id: Option<String>,
+  approval: crate::storage::DirectApprovalRequest,
+  decision: String,
+) -> Result<crate::session_manager::StageSendResult, String> {
+  mgr.stage_resolve_approval(&app, &account_key, session_id, &approval, &decision).await
+}
+
+#[tauri::command]
+async fn handover_deliver(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  package_id: String,
+  target_key: AccountKey,
+  target_session_id: Option<String>,
+) -> Result<String, String> {
+  mgr.deliver_handover(&app, &package_id, &target_key, target_session_id).await
+}
+
+#[tauri::command]
+async fn search_conversations(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  keyword: String,
+  limit: Option<usize>,
+) -> Result<Vec<crate::session_manager::SearchHit>, String> {
+  mgr.search_conversations_with_cache(&app, &keyword, limit).await
+}
+
+#[tauri::command]
+async fn search_session_titles(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  keyword: String,
+) -> Result<Vec<crate::session_manager::SearchHit>, String> {
+  mgr.search_session_titles(&app, &keyword).await
+}
+
+#[tauri::command]
+async fn health_check(
+  mgr: State<'_, Arc<SessionManager>>,
+) -> Result<Vec<crate::session_manager::HealthCheckItem>, String> {
+  mgr.health_check().await
 }
 
 #[tauri::command]
@@ -1426,9 +1518,9 @@ async fn set_app_language(
   #[cfg(desktop)]
   {
     let (toggle, quit, tooltip) = if english {
-      ("Show / Hide Window", "Quit 叠号", "叠号 · AI Account Manager")
+      ("Show / Hide Window", "Quit AItogether", "AItogether · AI Account Manager")
     } else {
-      ("显示 / 隐藏窗口", "退出叠号", "叠号 · AI 助手账号切换器")
+      ("显示 / 隐藏窗口", "退出AItogether", "AItogether · AI 助手账号切换器")
     };
     let items = app.state::<TrayItems>();
     items.toggle.set_text(toggle).map_err(|err| err.to_string())?;
@@ -2818,7 +2910,7 @@ async fn account_auth(
   is_register: bool,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以登录叠号账号".to_string());
+    return Err("仅账号管理页可以登录AItogether账号".to_string());
   }
   mgr
     .account_auth(
@@ -2944,7 +3036,7 @@ async fn account_logout(
   webview: tauri::Webview,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以退出叠号账号".to_string());
+    return Err("仅账号管理页可以退出AItogether账号".to_string());
   }
   mgr.account_logout(&app).await
 }
@@ -3784,6 +3876,15 @@ async fn get_community_qr(force: Option<bool>) -> Result<updater::CommunityQrInf
 }
 
 #[tauri::command]
+async fn list_account_side_chats(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  account_key: AccountKey,
+) -> Result<Vec<crate::protocol_muse::MuseSessionSummary>, String> {
+  mgr.list_muse_side_chats(&app, &account_key).await
+}
+
+#[tauri::command]
 async fn get_special_thanks(force: Option<bool>) -> Result<updater::SpecialThanksInfo, String> {
   updater::fetch_special_thanks(force.unwrap_or(false)).await
 }
@@ -4107,7 +4208,7 @@ pub fn run() {
 
         let toggle_item = MenuItem::with_id(app, "tray_toggle", "显示 / 隐藏窗口", true, None::<&str>)?;
         let sep_item = PredefinedMenuItem::separator(app)?;
-        let quit_item = MenuItem::with_id(app, "tray_quit", "退出叠号", true, None::<&str>)?;
+        let quit_item = MenuItem::with_id(app, "tray_quit", "退出AItogether", true, None::<&str>)?;
         let tray_menu = Menu::with_items(app, &[&toggle_item, &sep_item, &quit_item])?;
         let tray_icon = match app.default_window_icon().cloned() {
           Some(icon) => icon,
@@ -4117,7 +4218,7 @@ pub fn run() {
         let _tray = TrayIconBuilder::with_id("main-tray")
           .icon(tray_icon)
           .menu(&tray_menu)
-          .tooltip("叠号 · AI 助手账号切换器")
+          .tooltip("AItogether · AI 助手账号切换器")
           .show_menu_on_left_click(false)
           .on_menu_event(move |app_handle, event| match event.id().as_ref() {
             "tray_toggle" => SessionManager::toggle_main_window(app_handle),
@@ -4552,6 +4653,15 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![
       get_manager_state,
+      fleet_overview,
+      health_check,
+      search_conversations,
+      handover_deliver,
+      sentinel_status,
+      stage_fetch_history,
+      stage_send,
+      stage_resolve_approval,
+      search_session_titles,
       mark_manager_ui_painted,
       select_provider,
       add_account,
@@ -4694,6 +4804,31 @@ pub fn run() {
       apply_frontend_hot_update,
       rollback_frontend_hot_update,
       get_community_qr,
+      list_account_side_chats,
+      shared::shared_list_links,
+      shared::shared_add_link,
+      shared::shared_delete_link,
+      shared::shared_list_files,
+      shared::shared_add_file,
+      shared::shared_delete_file,
+      shared::shared_file_path,
+      handover::handover_list,
+      handover::handover_create,
+      handover::handover_delete,
+      handover::handover_render_markdown,
+      jobcards::job_card_get,
+      jobcards::job_card_list,
+      jobcards::job_card_put,
+      jobcards::job_card_delete,
+      jobcards::job_card_templates,
+      mk_settings::mk_settings_get,
+      mk_settings::mk_settings_update,
+      vault::vault_list_entries,
+      vault::vault_export_master_key,
+      vault::vault_import_master_key,
+      vault::vault_put_entry,
+      vault::vault_reveal_entry,
+      vault::vault_delete_entry,
       get_special_thanks,
       get_sponsors,
       get_announcements,
