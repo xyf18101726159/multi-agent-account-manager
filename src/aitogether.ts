@@ -153,10 +153,11 @@ async function renderFleet() {
             }</span></div>
           ${q === null ? `<div class="ait-muted">额度未知</div>` : `<div class="ait-bar"><i class="${quotaClass(q)}" style="width:${q}%"></i></div><div class="ait-muted">剩余 ${q}%${a.quotaText ? " · " + esc(a.quotaText) : ""}</div>`}
           <div class="ait-muted">Cookie ${a.cookieSessionOnly ? "会话型" : "到期 " + fmtTime(a.cookieExpiresAtMs)} · 代理 ${a.hasProxy ? "已配" : "直连"}</div>
-          ${a.provider === "muse" ? `<div class="ait-row" style="margin-top:8px">
-            <button class="ait-btn" data-stage-acc="${esc(a.uuid)}">协议舞台</button>
-            <button class="ait-btn" data-side-acc="${esc(a.uuid)}">旁聊目录</button>
-          </div>` : ""}
+          <div class="ait-row" style="margin-top:8px">
+            <button class="ait-btn primary" data-open-acc="${esc(a.uuid)}" data-prov="${esc(a.provider)}">打开账号</button>
+            ${a.provider === "muse" ? `<button class="ait-btn" data-stage-acc="${esc(a.uuid)}">协议舞台</button>
+            <button class="ait-btn" data-side-acc="${esc(a.uuid)}">旁聊目录</button>` : ""}
+          </div>
         </div>`;
       })
       .join("");
@@ -187,6 +188,13 @@ async function renderFleet() {
         </div>
         <div id="ait-add-msg" style="margin-top:6px"></div></div>
       <div class="ait-grid">${cards || `<div class="ait-muted">还没有账号</div>`}</div>`);
+    bodyEl!.querySelectorAll("[data-open-acc]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const el = b as HTMLElement;
+        await call("switch_account", { providerId: el.dataset.prov, uuid: el.dataset.openAcc }).catch(() => {});
+        if (view) view.hidden = true;
+      })
+    );
     bodyEl!.querySelectorAll("[data-stage-acc]").forEach((b) =>
       b.addEventListener("click", () => {
         const uuid = (b as HTMLElement).dataset.stageAcc!;
@@ -1102,6 +1110,16 @@ export function initAitogetherPanel() {
   });
   injectRailButtons();
   new MutationObserver(() => injectRailButtons()).observe(document.body, { childList: true, subtree: true });
+  // 启动即进入 AItogether 主页（舰队总览）：我们的界面是主场，
+  // 原版外壳退为「打开账号」进入的网页版聊天与备用入口（顶栏「返回账号界面」随时可达）。
+  setTimeout(() => {
+    try { openView("fleet"); } catch { /* 后端未就绪时不阻塞原界面 */ }
+    setTimeout(() => {
+      if (view && !view.hidden && currentTab === "fleet" && bodyEl?.querySelector(".ait-err")) {
+        void renderFleet();
+      }
+    }, 1800);
+  }, 400);
   // Alt+1..9 快速切号（按舰队列表顺序）
   document.addEventListener("keydown", async (ev) => {
     if (!ev.altKey || !/^[1-9]$/.test(ev.key)) return;
