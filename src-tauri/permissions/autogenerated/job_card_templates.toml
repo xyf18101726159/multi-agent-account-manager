@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-card-templates"
+description = "Enables the job_card_templates command without any pre-configured scope."
+commands.allow = ["job_card_templates"]
+
+[[permission]]
+identifier = "deny-job-card-templates"
+description = "Denies the job_card_templates command without any pre-configured scope."
+commands.deny = ["job_card_templates"]

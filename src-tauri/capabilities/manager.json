@@ -2,8 +2,13 @@
   "identifier": "manager-local-only",
   "description": "Grant account management commands strictly to the local manager webview",
   "local": true,
-  "windows": ["main", "manager"],
-  "webviews": ["manager"],
+  "windows": [
+    "main",
+    "manager"
+  ],
+  "webviews": [
+    "manager"
+  ],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
@@ -201,6 +206,40 @@
     "allow-account-change-password",
     "allow-account-send-password-reset-code",
     "allow-account-confirm-password-reset",
-    "allow-reset-cloud-e2ee-passphrase"
+    "allow-reset-cloud-e2ee-passphrase",
+    "allow-fleet-overview",
+    "allow-health-check",
+    "allow-search-conversations",
+    "allow-handover-deliver",
+    "allow-sentinel-status",
+    "allow-stage-fetch-history",
+    "allow-stage-send",
+    "allow-stage-resolve-approval",
+    "allow-search-session-titles",
+    "allow-list-account-side-chats",
+    "allow-shared-list-links",
+    "allow-shared-add-link",
+    "allow-shared-delete-link",
+    "allow-shared-list-files",
+    "allow-shared-add-file",
+    "allow-shared-delete-file",
+    "allow-shared-file-path",
+    "allow-handover-list",
+    "allow-handover-create",
+    "allow-handover-delete",
+    "allow-handover-render-markdown",
+    "allow-job-card-get",
+    "allow-job-card-list",
+    "allow-job-card-put",
+    "allow-job-card-delete",
+    "allow-job-card-templates",
+    "allow-mk-settings-get",
+    "allow-mk-settings-update",
+    "allow-vault-list-entries",
+    "allow-vault-export-master-key",
+    "allow-vault-import-master-key",
+    "allow-vault-put-entry",
+    "allow-vault-reveal-entry",
+    "allow-vault-delete-entry"
   ]
 }

@@ -3,7 +3,7 @@
    新界面组件一律使用这些变量，禁止写死颜色/圆角。 */
 
 :root,
-[data-theme="c-light"] {
+[data-ait-theme="c-light"] {
   --bg: #f7f6f3;
   --surface: #ffffff;
   --surface-muted: #f0efea;
@@ -21,7 +21,7 @@
   --backdrop: none;
 }
 
-[data-theme="original"] {
+[data-ait-theme="original"] {
   --bg: #f2f2f2;
   --surface: #ffffff;
   --surface-muted: #ececec;
@@ -39,7 +39,7 @@
   --backdrop: none;
 }
 
-[data-theme="a-glass"] {
+[data-ait-theme="a-glass"] {
   --bg: linear-gradient(135deg, #1e3a8a 0%, #7e22ce 55%, #db2777 100%);
   --surface: rgba(255, 255, 255, 0.1);
   --surface-muted: rgba(255, 255, 255, 0.16);
@@ -57,7 +57,7 @@
   --backdrop: blur(20px);
 }
 
-[data-theme="d-ink-gold"] {
+[data-ait-theme="d-ink-gold"] {
   --bg: #0c0c0e;
   --surface: #161618;
   --surface-muted: #1e1e21;
@@ -75,7 +75,7 @@
   --backdrop: none;
 }
 
-[data-theme="e-navy"] {
+[data-ait-theme="e-navy"] {
   --bg: #0a1628;
   --surface: #10203a;
   --surface-muted: #16294a;
@@ -93,7 +93,7 @@
   --backdrop: none;
 }
 
-[data-theme="f-paper"] {
+[data-ait-theme="f-paper"] {
   --bg: #f5efe6;
   --surface: #fffbf3;
   --surface-muted: #efe6d8;
@@ -111,7 +111,7 @@
   --backdrop: none;
 }
 
-[data-theme="g-neon"] {
+[data-ait-theme="g-neon"] {
   --bg: #070714;
   --surface: #101024;
   --surface-muted: #171733;
@@ -129,7 +129,7 @@
   --backdrop: none;
 }
 
-[data-theme="h-fog"] {
+[data-ait-theme="h-fog"] {
   --bg: #eef1f4;
   --surface: #ffffff;
   --surface-muted: #e4eaf0;

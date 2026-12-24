@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-account-side-chats"
+description = "Enables the list_account_side_chats command without any pre-configured scope."
+commands.allow = ["list_account_side_chats"]
+
+[[permission]]
+identifier = "deny-list-account-side-chats"
+description = "Denies the list_account_side_chats command without any pre-configured scope."
+commands.deny = ["list_account_side_chats"]

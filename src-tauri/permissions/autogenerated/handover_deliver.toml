@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-handover-deliver"
+description = "Enables the handover_deliver command without any pre-configured scope."
+commands.allow = ["handover_deliver"]
+
+[[permission]]
+identifier = "deny-handover-deliver"
+description = "Denies the handover_deliver command without any pre-configured scope."
+commands.deny = ["handover_deliver"]

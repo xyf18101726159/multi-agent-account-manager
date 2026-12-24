@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vault-export-master-key"
+description = "Enables the vault_export_master_key command without any pre-configured scope."
+commands.allow = ["vault_export_master_key"]
+
+[[permission]]
+identifier = "deny-vault-export-master-key"
+description = "Denies the vault_export_master_key command without any pre-configured scope."
+commands.deny = ["vault_export_master_key"]

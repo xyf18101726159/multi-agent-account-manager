@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shared-add-link"
+description = "Enables the shared_add_link command without any pre-configured scope."
+commands.allow = ["shared_add_link"]
+
+[[permission]]
+identifier = "deny-shared-add-link"
+description = "Denies the shared_add_link command without any pre-configured scope."
+commands.deny = ["shared_add_link"]

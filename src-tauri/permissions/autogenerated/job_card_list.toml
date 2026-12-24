@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-card-list"
+description = "Enables the job_card_list command without any pre-configured scope."
+commands.allow = ["job_card_list"]
+
+[[permission]]
+identifier = "deny-job-card-list"
+description = "Denies the job_card_list command without any pre-configured scope."
+commands.deny = ["job_card_list"]

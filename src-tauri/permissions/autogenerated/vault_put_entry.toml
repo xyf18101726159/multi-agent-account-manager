@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vault-put-entry"
+description = "Enables the vault_put_entry command without any pre-configured scope."
+commands.allow = ["vault_put_entry"]
+
+[[permission]]
+identifier = "deny-vault-put-entry"
+description = "Denies the vault_put_entry command without any pre-configured scope."
+commands.deny = ["vault_put_entry"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-handover-list"
+description = "Enables the handover_list command without any pre-configured scope."
+commands.allow = ["handover_list"]
+
+[[permission]]
+identifier = "deny-handover-list"
+description = "Denies the handover_list command without any pre-configured scope."
+commands.deny = ["handover_list"]
