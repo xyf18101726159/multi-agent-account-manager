@@ -483,7 +483,44 @@ impl SessionManager {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
     let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
     let key = AccountKey { provider_id, uuid };
+    self.login_proxy_gate(&key).await?;
     self.switch_account_internal(app, key, false).await
+  }
+
+  /// 登录隔离闸门（蓝图 §3-2，用户确认「流程内置」）：未登录的账号在打开登录页之前
+  /// 必须已绑定代理（直连 URL / 代理池节点 / 中转任一即可），保证账号从第一次出现
+  /// 就活在自己的出口后面。已登录账号不受影响；可在工作台设置中关闭此闸门。
+  async fn login_proxy_gate(&self, key: &AccountKey) -> Result<(), String> {
+    let blocked_alias: Option<String> = {
+      let locked = self.inner.lock().await;
+      let settings = crate::mk_settings::load_from_dir(&locked.app_data_dir);
+      if !settings.require_proxy_before_login {
+        None
+      } else if let Some(acc) = locked
+        .store
+        .accounts
+        .iter()
+        .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
+      {
+        let has_proxy = acc.proxy_via_relay
+          || acc.proxy_url.as_ref().is_some_and(|v| !v.trim().is_empty())
+          || acc.proxy_pool_node_id.as_ref().is_some_and(|v| !v.trim().is_empty())
+          || acc.proxy_pool_id.as_ref().is_some_and(|v| !v.trim().is_empty());
+        if acc.auth_state != crate::storage::AuthState::Authenticated && !has_proxy {
+          Some(acc.alias.clone())
+        } else {
+          None
+        }
+      } else {
+        None
+      }
+    };
+    match blocked_alias {
+      Some(alias) => Err(format!(
+        "隔离要求：账号「{alias}」还没有绑定代理，已拦下登录。请先在账号设置里给它绑定代理节点（或直连代理），再打开登录——这样它从第一次出现就走自己的出口。如需破例，可在工作台「设置」里关闭「登录前必须绑代理」。"
+      )),
+      None => Ok(()),
+    }
   }
 
   #[cfg(desktop)]

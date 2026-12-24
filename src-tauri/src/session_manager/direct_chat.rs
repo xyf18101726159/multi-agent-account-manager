@@ -211,7 +211,7 @@ impl SessionManager {
       self
         .send_muse_side_chat_with_tracking(
           target_key,
-          "叠号网关旁聊",
+          "AItogether网关旁聊",
           proxy_url.as_ref(),
           &cookie_header,
           prompt,
@@ -1907,10 +1907,10 @@ impl SessionManager {
           }
           let now_check = now_ms();
           let Some(host) = locked.remote_hosts.get(target_id) else {
-            return Err("目标电脑当前离线，请确认电脑端叠号已启动并连接同步".to_string());
+            return Err("目标电脑当前离线，请确认电脑端AItogether已启动并连接同步".to_string());
           };
           if now_check.saturating_sub(host.last_seen_ms) > 120_000 {
-            return Err("目标电脑心跳已超时，请确认电脑端叠号保持运行".to_string());
+            return Err("目标电脑心跳已超时，请确认电脑端AItogether保持运行".to_string());
           }
           if !host.remote_control_enabled {
             return Err("目标电脑尚未在设置中开启「允许远程控制」".to_string());
@@ -2308,9 +2308,9 @@ impl SessionManager {
             let uuid_ap = channel_key.uuid.clone();
             let mid_ap = assistant_msg_id.to_string();
             let loop_sys = if is_brain_channel && include_desktop_tools {
-              "你是运行在「叠号」中的内置大脑调度中枢，既可使用桌面工具操作电脑，也可直接调用叠号调度工具指挥其他 AI 账号与群聊，并用清晰结构化的中文回复结果。"
+              "你是运行在「AItogether」中的内置大脑调度中枢，既可使用桌面工具操作电脑，也可直接调用AItogether调度工具指挥其他 AI 账号与群聊，并用清晰结构化的中文回复结果。"
             } else if is_brain_channel {
-              "你是运行在「叠号」中的内置大脑调度中枢，可直接调用叠号调度工具查询并指挥其他 AI 账号（含协议账号、API、本地 CLI）与群聊协作，并用清晰结构化的中文回复结果。"
+              "你是运行在「AItogether」中的内置大脑调度中枢，可直接调用AItogether调度工具查询并指挥其他 AI 账号（含协议账号、API、本地 CLI）与群聊协作，并用清晰结构化的中文回复结果。"
             } else if include_desktop_tools {
               "你是运行在多智能体管理台中的直连单聊助手，可使用桌面工具协助用户操作电脑，并用清晰结构化的中文回复结果。"
             } else {
@@ -4033,10 +4033,10 @@ impl SessionManager {
           }
           let now_check = now_ms();
           let Some(host) = locked.remote_hosts.get(target_id) else {
-            return Err("目标电脑当前离线，请确认电脑端叠号已启动并连接同步".to_string());
+            return Err("目标电脑当前离线，请确认电脑端AItogether已启动并连接同步".to_string());
           };
           if now_check.saturating_sub(host.last_seen_ms) > 120_000 {
-            return Err("目标电脑心跳已超时，请确认电脑端叠号保持运行".to_string());
+            return Err("目标电脑心跳已超时，请确认电脑端AItogether保持运行".to_string());
           }
           if !host.remote_control_enabled {
             return Err("目标电脑尚未在设置中开启「允许远程控制」".to_string());
