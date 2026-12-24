@@ -1,9 +1,12 @@
 /* AItogether 主题管理：8 款主题，默认 c-light（清爽浅色）。
-   主题切换同时作用于两层：
+   主题切换同时作用于三层：
    1) 工作台 token（themes.css，按 data-ait-theme 匹配）；
-   2) 上游外壳的 CSS 变量（--rail-bg/--list-bg/--stage-bg 等）——通过一个
-      !important 的托管 <style> 注入，避免与上游 data-theme="dark" 规则
-      以及外观设置写入的 inline 变量互相覆盖。 */
+   2) 上游外壳的基础 CSS 变量（--rail-bg/--list-bg/--stage-bg 等，定义在 :root）；
+   3) 上游桌面外壳的「液态玻璃」层变量（--glass-surface/--lg-item-bg 等，
+      定义在 .desktop-shell.wx-desktop 元素自身上）及其背景渐变与光斑层。
+   2、3 通过一个 !important 的托管 <style> 注入：玻璃层变量必须声明在
+   与上游相同（或更高）的元素层级上，:root 上的声明会被元素自身声明压过，
+   这是 v2 换肤未生效的根源。 */
 
 export interface ThemeDef {
   id: string;
@@ -26,11 +29,17 @@ const STORAGE_KEY = "aitogether_theme_v1";
 
 interface ShellTheme {
   scheme: "light" | "dark";
+  /* :root 基础变量（上游 styles.css 的变量名） */
   vars: Record<string, string>;
+  /* .desktop-shell.wx-desktop 元素上的玻璃层变量 */
+  glass: Record<string, string>;
+  /* 桌面外壳本体背景（上游写死为渐变，按主题覆盖） */
+  shellBg: string;
+  /* 背后流动光斑：hide = 隐藏，数字 = opacity */
+  blobs: "hide" | number;
 }
 
-/* 外壳变量映射：键为上游 styles.css 的变量名，值与 themes.css 中
-   对应主题的 token 保持同一套配色。 */
+/* 外壳变量映射：值与 themes.css 中对应主题的 token 保持同一套配色。 */
 const SHELL_THEMES: Record<string, ShellTheme> = {
   "c-light": {
     scheme: "light",
@@ -44,6 +53,15 @@ const SHELL_THEMES: Record<string, ShellTheme> = {
       "--online": "#0e9f6e", "--danger": "#dc2626", "--danger-hover": "#b91c1c", "--danger-soft": "#fef2f2",
       "--warn-bg": "#fffbeb", "--warn-border": "#fde68a", "--warn-text": "#92400e",
     },
+    glass: {
+      "--glass-surface": "rgba(255,255,255,0.75)", "--glass-border": "rgba(31,35,33,0.07)",
+      "--glass-inner-border": "rgba(31,35,33,0.07)", "--glass-shadow": "0 8px 32px rgba(31,35,33,0.08)",
+      "--lg-item-bg": "rgba(31,35,33,0.04)", "--lg-item-hover": "rgba(31,35,33,0.07)",
+      "--lg-lens-bg": "rgba(255,255,255,0.85)", "--lg-lens-border": "rgba(255,255,255,0.90)",
+      "--lg-lens-shadow": "0 4px 14px rgba(31,35,33,0.10)",
+    },
+    shellBg: "#f7f6f3",
+    blobs: "hide",
   },
   "original": {
     scheme: "light",
@@ -57,6 +75,15 @@ const SHELL_THEMES: Record<string, ShellTheme> = {
       "--online": "#10b981", "--danger": "#ef4444", "--danger-hover": "#dc2626", "--danger-soft": "#fef2f2",
       "--warn-bg": "#fffbeb", "--warn-border": "#fde68a", "--warn-text": "#92400e",
     },
+    glass: {
+      "--glass-surface": "rgba(255,255,255,0.55)", "--glass-border": "rgba(255,255,255,0.70)",
+      "--glass-inner-border": "rgba(15,23,42,0.08)", "--glass-shadow": "0 8px 32px rgba(31,38,90,0.12)",
+      "--lg-item-bg": "rgba(15,23,42,0.04)", "--lg-item-hover": "rgba(15,23,42,0.075)",
+      "--lg-lens-bg": "rgba(255,255,255,0.78)", "--lg-lens-border": "rgba(255,255,255,0.92)",
+      "--lg-lens-shadow": "0 4px 14px rgba(31,38,90,0.12)",
+    },
+    shellBg: "linear-gradient(135deg, #eaefff 0%, #f4efff 48%, #ebf5ff 100%)",
+    blobs: 0.22,
   },
   "a-glass": {
     scheme: "dark",
@@ -70,6 +97,15 @@ const SHELL_THEMES: Record<string, ShellTheme> = {
       "--online": "#6ee7b7", "--danger": "#fca5a5", "--danger-hover": "#f87171", "--danger-soft": "rgba(252,165,165,0.15)",
       "--warn-bg": "rgba(252,211,77,0.14)", "--warn-border": "rgba(252,211,77,0.35)", "--warn-text": "#fcd34d",
     },
+    glass: {
+      "--glass-surface": "rgba(255,255,255,0.10)", "--glass-border": "rgba(255,255,255,0.20)",
+      "--glass-inner-border": "rgba(255,255,255,0.14)", "--glass-shadow": "0 8px 32px rgba(0,0,0,0.25)",
+      "--lg-item-bg": "rgba(255,255,255,0.08)", "--lg-item-hover": "rgba(255,255,255,0.14)",
+      "--lg-lens-bg": "rgba(255,255,255,0.18)", "--lg-lens-border": "rgba(255,255,255,0.30)",
+      "--lg-lens-shadow": "0 6px 20px rgba(0,0,0,0.30)",
+    },
+    shellBg: "linear-gradient(135deg, #1e3a8a 0%, #7e22ce 55%, #db2777 100%)",
+    blobs: 0.3,
   },
   "d-ink-gold": {
     scheme: "dark",
@@ -83,6 +119,15 @@ const SHELL_THEMES: Record<string, ShellTheme> = {
       "--online": "#7fb069", "--danger": "#d1603d", "--danger-hover": "#b34a2c", "--danger-soft": "rgba(209,96,61,0.15)",
       "--warn-bg": "rgba(217,164,65,0.13)", "--warn-border": "rgba(217,164,65,0.35)", "--warn-text": "#d9a441",
     },
+    glass: {
+      "--glass-surface": "rgba(245,242,234,0.05)", "--glass-border": "rgba(201,164,92,0.22)",
+      "--glass-inner-border": "rgba(255,255,255,0.07)", "--glass-shadow": "0 10px 40px rgba(0,0,0,0.50)",
+      "--lg-item-bg": "rgba(255,255,255,0.04)", "--lg-item-hover": "rgba(201,164,92,0.10)",
+      "--lg-lens-bg": "rgba(245,242,234,0.10)", "--lg-lens-border": "rgba(201,164,92,0.35)",
+      "--lg-lens-shadow": "0 6px 20px rgba(0,0,0,0.40)",
+    },
+    shellBg: "#0c0c0e",
+    blobs: "hide",
   },
   "e-navy": {
     scheme: "dark",
@@ -96,6 +141,15 @@ const SHELL_THEMES: Record<string, ShellTheme> = {
       "--online": "#34d399", "--danger": "#f87171", "--danger-hover": "#ef4444", "--danger-soft": "rgba(248,113,113,0.15)",
       "--warn-bg": "rgba(251,191,36,0.13)", "--warn-border": "rgba(251,191,36,0.35)", "--warn-text": "#fbbf24",
     },
+    glass: {
+      "--glass-surface": "rgba(255,255,255,0.05)", "--glass-border": "rgba(143,163,191,0.18)",
+      "--glass-inner-border": "rgba(255,255,255,0.07)", "--glass-shadow": "0 10px 40px rgba(0,0,0,0.45)",
+      "--lg-item-bg": "rgba(255,255,255,0.04)", "--lg-item-hover": "rgba(56,189,248,0.10)",
+      "--lg-lens-bg": "rgba(232,238,247,0.10)", "--lg-lens-border": "rgba(143,163,191,0.30)",
+      "--lg-lens-shadow": "0 6px 20px rgba(0,0,0,0.35)",
+    },
+    shellBg: "#0a1628",
+    blobs: 0.12,
   },
   "f-paper": {
     scheme: "light",
@@ -109,6 +163,15 @@ const SHELL_THEMES: Record<string, ShellTheme> = {
       "--online": "#5b7553", "--danger": "#b3402a", "--danger-hover": "#93331f", "--danger-soft": "rgba(179,64,42,0.08)",
       "--warn-bg": "#faf0dc", "--warn-border": "#e3c98a", "--warn-text": "#8a5a13",
     },
+    glass: {
+      "--glass-surface": "rgba(255,251,243,0.78)", "--glass-border": "rgba(62,47,35,0.10)",
+      "--glass-inner-border": "rgba(62,47,35,0.07)", "--glass-shadow": "0 8px 28px rgba(62,47,35,0.10)",
+      "--lg-item-bg": "rgba(62,47,35,0.04)", "--lg-item-hover": "rgba(62,47,35,0.07)",
+      "--lg-lens-bg": "rgba(255,251,243,0.90)", "--lg-lens-border": "rgba(255,255,255,0.90)",
+      "--lg-lens-shadow": "0 4px 14px rgba(62,47,35,0.12)",
+    },
+    shellBg: "#f5efe6",
+    blobs: "hide",
   },
   "g-neon": {
     scheme: "dark",
@@ -122,6 +185,15 @@ const SHELL_THEMES: Record<string, ShellTheme> = {
       "--online": "#22d3ee", "--danger": "#fb7185", "--danger-hover": "#f43f5e", "--danger-soft": "rgba(251,113,133,0.14)",
       "--warn-bg": "rgba(250,204,21,0.12)", "--warn-border": "rgba(250,204,21,0.35)", "--warn-text": "#facc15",
     },
+    glass: {
+      "--glass-surface": "rgba(139,92,246,0.07)", "--glass-border": "rgba(139,92,246,0.28)",
+      "--glass-inner-border": "rgba(139,92,246,0.16)", "--glass-shadow": "0 0 24px rgba(139,92,246,0.35)",
+      "--lg-item-bg": "rgba(139,92,246,0.08)", "--lg-item-hover": "rgba(139,92,246,0.16)",
+      "--lg-lens-bg": "rgba(139,92,246,0.16)", "--lg-lens-border": "rgba(139,92,246,0.40)",
+      "--lg-lens-shadow": "0 0 18px rgba(139,92,246,0.45)",
+    },
+    shellBg: "#070714",
+    blobs: 0.35,
   },
   "h-fog": {
     scheme: "light",
@@ -135,16 +207,42 @@ const SHELL_THEMES: Record<string, ShellTheme> = {
       "--online": "#4c9a7d", "--danger": "#c0453e", "--danger-hover": "#a03530", "--danger-soft": "rgba(192,69,62,0.08)",
       "--warn-bg": "#faf3e0", "--warn-border": "#e6cf8f", "--warn-text": "#8a5f14",
     },
+    glass: {
+      "--glass-surface": "rgba(255,255,255,0.70)", "--glass-border": "rgba(34,48,60,0.08)",
+      "--glass-inner-border": "rgba(34,48,60,0.06)", "--glass-shadow": "0 8px 28px rgba(34,48,60,0.07)",
+      "--lg-item-bg": "rgba(34,48,60,0.035)", "--lg-item-hover": "rgba(34,48,60,0.06)",
+      "--lg-lens-bg": "rgba(255,255,255,0.85)", "--lg-lens-border": "rgba(255,255,255,0.92)",
+      "--lg-lens-shadow": "0 4px 14px rgba(34,48,60,0.10)",
+    },
+    shellBg: "#eef1f4",
+    blobs: "hide",
   },
 };
 
 const SHELL_STYLE_ID = "ait-shell-theme";
 
-function renderShellCss(theme: ShellTheme): string {
-  const lines = Object.entries(theme.vars)
+function varsBlock(selector: string, vars: Record<string, string>): string {
+  const lines = Object.entries(vars)
     .map(([k, v]) => `  ${k}: ${v} !important;`)
     .join("\n");
-  return `:root {\n  color-scheme: ${theme.scheme};\n${lines}\n}\n`;
+  return `${selector} {\n${lines}\n}\n`;
+}
+
+function renderShellCss(theme: ShellTheme): string {
+  const parts: string[] = [];
+  parts.push(`:root {\n  color-scheme: ${theme.scheme};\n}`);
+  parts.push(varsBlock(":root", theme.vars));
+  /* 玻璃层变量定义在外壳元素自身上，必须在同一层级声明才能覆盖。 */
+  parts.push(varsBlock(":root .desktop-shell.wx-desktop", theme.glass));
+  parts.push(
+    `:root .desktop-shell.wx-desktop {\n  background: ${theme.shellBg} !important;\n}\n`,
+  );
+  if (theme.blobs === "hide") {
+    parts.push(`.lg-blobs {\n  display: none !important;\n}\n`);
+  } else {
+    parts.push(`.lg-blob {\n  opacity: ${theme.blobs} !important;\n}\n`);
+  }
+  return parts.join("\n");
 }
 
 export function getStoredTheme(): string {
