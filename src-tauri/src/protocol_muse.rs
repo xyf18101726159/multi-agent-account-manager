@@ -8172,7 +8172,7 @@ fn side_chat_account_lock(account_uuid: &str) -> Arc<tokio::sync::Mutex<()>> {
   )
 }
 
-pub const BRAIN_SIDE_CHAT_TITLE: &str = "叠号内置大脑旁聊";
+pub const BRAIN_SIDE_CHAT_TITLE: &str = "AItogether内置大脑旁聊";
 
 pub async fn send_side_chat_prompt(
   account_uuid: &str,
@@ -8180,7 +8180,7 @@ pub async fn send_side_chat_prompt(
   cookie_header: &str,
   prompt: &str,
 ) -> ProtocolOutcome<ProtocolReply> {
-  send_side_chat_prompt_with_title(account_uuid, "叠号翻译旁聊", proxy_url, cookie_header, prompt)
+  send_side_chat_prompt_with_title(account_uuid, "AItogether翻译旁聊", proxy_url, cookie_header, prompt)
     .await
 }
 
@@ -8683,7 +8683,7 @@ pub async fn send_side_chat_stream_reply(
   ProtocolOutcome::FallbackWebView("Muse 旁聊会话重建失败".to_string())
 }
 
-async fn send_and_stream_reply_in_session(
+pub(crate) async fn send_and_stream_reply_in_session(
   proxy_url: Option<&url::Url>,
   cookie_header: &str,
   session_id: Option<&str>,
@@ -11935,4 +11935,192 @@ mod tests {
     apply_append(&mut state, Some("b2"), "你好，我是 Muse。有什么可以帮您？");
     assert_eq!(state.reply_text, "你好，我是 Muse。有什么可以帮您？");
   }
+}
+
+/// 旁聊列表面板用：一个 Muse 账号名下的会话摘要（主聊 + 旁聊）。
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MuseSessionSummary {
+  pub session_id: String,
+  pub title: String,
+  pub archived: bool,
+  pub updated_at_ms: Option<u64>,
+  pub message_count: Option<u64>,
+  /// 功能旁聊标记：brain（内置大脑）/ translate（翻译）/ gateway（网关）；普通会话为 None
+  pub system_kind: Option<String>,
+}
+
+fn session_time_ms(row: &Value) -> Option<u64> {
+  for key in [
+    "updated_at",
+    "updatedAt",
+    "last_activity_at",
+    "lastActivityAt",
+    "last_message_at",
+    "created_at",
+    "createdAt",
+  ] {
+    if let Some(v) = row.get(key) {
+      if let Some(n) = v.as_u64() {
+        return Some(if n > 1_000_000_000_000 { n } else { n * 1000 });
+      }
+      if let Some(s) = v.as_str() {
+        if let Ok(n) = s.trim().parse::<u64>() {
+          return Some(if n > 1_000_000_000_000 { n } else { n * 1000 });
+        }
+      }
+    }
+  }
+  None
+}
+
+fn session_system_kind(title: &str) -> Option<String> {
+  let t = title.trim();
+  if t.contains("内置大脑") {
+    Some("brain".to_string())
+  } else if t.contains("翻译旁聊") {
+    Some("translate".to_string())
+  } else if t.contains("网关旁聊") {
+    Some("gateway".to_string())
+  } else {
+    None
+  }
+}
+
+/// 拉取一个 Muse 账号的全部会话（主聊 + 旁聊），供旁聊列表面板聚合展示。
+pub async fn list_muse_sessions(
+  proxy_url: Option<&url::Url>,
+  cookie_header: &str,
+) -> ProtocolOutcome<Vec<MuseSessionSummary>> {
+  if cookie_header.trim().is_empty() {
+    return ProtocolOutcome::NeedsAuth("缺少 Muse 登录 Cookie".to_string());
+  }
+  let client = match build_protocol_http_client(proxy_url, 30) {
+    Ok(c) => c,
+    Err(e) => return ProtocolOutcome::FallbackWebView(e),
+  };
+  let mut conn = match connect_muse_noise(&client, proxy_url, cookie_header).await {
+    ProtocolOutcome::Ok(c) => c,
+    ProtocolOutcome::NeedsAuth(m) => return ProtocolOutcome::NeedsAuth(m),
+    ProtocolOutcome::FallbackWebView(m) => return ProtocolOutcome::FallbackWebView(m),
+    ProtocolOutcome::NeedsApproval { .. } => unreachable!(),
+  };
+  let (st, list_val) = match conn
+    .unary_json(SERVICE_DAEMON, "GET", "/api/session/list", &[], Duration::from_secs(15))
+    .await
+  {
+    Ok(v) => v,
+    Err(e) => return ProtocolOutcome::FallbackWebView(e),
+  };
+  if !(200..300).contains(&st) {
+    return ProtocolOutcome::FallbackWebView(format!("获取会话列表失败 (HTTP {st})"));
+  }
+  let root = match unwrap_muse_api_result(&list_val) {
+    Ok(r) => r,
+    Err(e) => return ProtocolOutcome::FallbackWebView(e),
+  };
+  let rows = root
+    .get("sessions")
+    .or_else(|| root.get("data").and_then(|d| d.get("sessions")))
+    .and_then(|v| v.as_array())
+    .or_else(|| root.as_array());
+  let mut out: Vec<MuseSessionSummary> = Vec::new();
+  if let Some(items) = rows {
+    for row in items {
+      if row.get("deleted").and_then(|v| v.as_bool()) == Some(true) {
+        continue;
+      }
+      let Some(session_id) = extract_muse_session_id(row) else {
+        continue;
+      };
+      let title = row
+        .get("title")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+      out.push(MuseSessionSummary {
+        session_id,
+        system_kind: session_system_kind(&title),
+        title,
+        archived: row.get("archived").and_then(|v| v.as_bool()) == Some(true),
+        updated_at_ms: session_time_ms(row),
+        message_count: ["message_count", "messageCount", "messages_count"]
+          .iter()
+          .find_map(|k| row.get(k).and_then(|v| v.as_u64())),
+      });
+    }
+  }
+  out.sort_by(|a, b| b.updated_at_ms.cmp(&a.updated_at_ms));
+  ProtocolOutcome::Ok(out)
+}
+
+/// 协议舞台（架构蓝图 V2）：一条历史消息。
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MuseHistoryMessage {
+  pub role: String,
+  pub text: String,
+  pub seq: Option<i64>,
+  pub message_id: Option<String>,
+}
+
+/// 读取指定会话的历史消息（只读协议调用）。
+pub async fn fetch_muse_session_history(
+  proxy_url: Option<&url::Url>,
+  cookie_header: &str,
+  session_id: &str,
+  limit: usize,
+) -> ProtocolOutcome<Vec<MuseHistoryMessage>> {
+  if cookie_header.trim().is_empty() {
+    return ProtocolOutcome::NeedsAuth("缺少 Muse 登录 Cookie".to_string());
+  }
+  let client = match build_protocol_http_client(proxy_url, 20) {
+    Ok(c) => c,
+    Err(e) => return ProtocolOutcome::FallbackWebView(e),
+  };
+  let mut conn = match connect_muse_noise(&client, proxy_url, cookie_header).await {
+    ProtocolOutcome::Ok(c) => c,
+    ProtocolOutcome::NeedsAuth(m) => return ProtocolOutcome::NeedsAuth(m),
+    ProtocolOutcome::FallbackWebView(m) => return ProtocolOutcome::FallbackWebView(m),
+    ProtocolOutcome::NeedsApproval { .. } => {
+      return ProtocolOutcome::FallbackWebView("连接时出现审批请求，已中止".to_string())
+    }
+  };
+  let path = muse_history_path_with_limit(Some(session_id), limit.clamp(1, 200));
+  let (status, val) = match conn
+    .unary_json(SERVICE_DAEMON, "GET", &path, &[], Duration::from_secs(20))
+    .await
+  {
+    Ok(v) => v,
+    Err(e) => return ProtocolOutcome::FallbackWebView(format!("读取会话历史失败: {e}")),
+  };
+  if !(200..300).contains(&status) {
+    return ProtocolOutcome::FallbackWebView(format!("读取会话历史失败 (HTTP {status})"));
+  }
+  let root = match unwrap_muse_api_result(&val) {
+    Ok(r) => r,
+    Err(detail) => return ProtocolOutcome::FallbackWebView(format!("读取会话历史失败: {detail}")),
+  };
+  let entries = muse_history_entries_sorted(&root);
+  let mut out: Vec<MuseHistoryMessage> = Vec::new();
+  for entry in entries {
+    let role = history_entry_role(entry);
+    if role != "user" && role != "assistant" {
+      continue;
+    }
+    let text = extract_muse_reply_text_from_entries(&[entry]);
+    if text.trim().is_empty() {
+      continue;
+    }
+    out.push(MuseHistoryMessage {
+      role,
+      text,
+      seq: entry.get("seq").and_then(Value::as_i64),
+      message_id: muse_field(entry, "message_id")
+        .or_else(|| muse_field(entry, "id"))
+        .map(ToString::to_string),
+    });
+  }
+  ProtocolOutcome::Ok(out)
 }
