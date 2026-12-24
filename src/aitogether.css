@@ -1,0 +1,76 @@
+/* AItogether 工作台（新界面层）——只使用 themes.css 的 token 变量 */
+.ait-launcher {
+  position: fixed; right: 18px; bottom: 18px; z-index: 9990;
+  background: var(--accent); color: var(--on-accent);
+  border: none; border-radius: 999px; padding: 10px 18px;
+  font: 600 13px var(--font); cursor: pointer; box-shadow: var(--shadow);
+}
+.ait-launcher:hover { filter: brightness(1.07); }
+.ait-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 430px; max-width: 94vw;
+  z-index: 9991; background: var(--bg); color: var(--text);
+  border-left: 1px solid var(--border); box-shadow: var(--shadow);
+  font: 13px/1.55 var(--font); display: flex; flex-direction: column;
+  backdrop-filter: var(--backdrop);
+}
+.ait-panel[hidden] { display: none; }
+.ait-head {
+  display: flex; align-items: center; gap: 8px; padding: 12px 14px;
+  border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.ait-head b { font-size: 14px; }
+.ait-head select { margin-left: auto; }
+.ait-close { border: 1px solid var(--border); background: var(--surface-muted); color: var(--text); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.ait-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
+.ait-tab {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 999px; padding: 5px 12px; cursor: pointer; font: 500 12.5px var(--font);
+}
+.ait-tab.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.ait-body { flex: 1; overflow-y: auto; padding: 12px 14px 18px; }
+.ait-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 10px 12px; margin-bottom: 10px;
+}
+.ait-card .t { font-weight: 600; font-size: 13px; }
+.ait-muted { color: var(--muted); font-size: 12px; }
+.ait-row { display: flex; align-items: center; gap: 8px; }
+.ait-row > .grow { flex: 1; }
+.ait-btn {
+  border: 1px solid var(--border); background: var(--surface-muted); color: var(--text);
+  border-radius: 8px; padding: 5px 10px; cursor: pointer; font: 500 12px var(--font);
+}
+.ait-btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.ait-btn.danger { color: var(--danger); }
+.ait-btn:disabled { opacity: .5; cursor: default; }
+.ait-bar { height: 6px; border-radius: 3px; background: var(--surface-muted); overflow: hidden; margin-top: 6px; }
+.ait-bar > i { display: block; height: 100%; background: var(--accent); }
+.ait-bar > i.warn { background: var(--warning); }
+.ait-bar > i.bad { background: var(--danger); }
+.ait-badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-muted); color: var(--muted); border: 1px solid var(--border); }
+.ait-badge.ok { color: var(--success); }
+.ait-badge.warn { color: var(--warning); }
+.ait-badge.bad { color: var(--danger); }
+.ait-input, .ait-panel select, .ait-panel textarea {
+  width: 100%; box-sizing: border-box; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); border-radius: 8px;
+  padding: 6px 8px; font: 12.5px var(--font); margin: 4px 0 8px;
+}
+.ait-panel label { font-size: 12px; color: var(--muted); display: block; margin-top: 6px; }
+.ait-panel textarea { min-height: 56px; resize: vertical; }
+.ait-switch { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12.5px; color: var(--text); }
+.ait-switch input { width: auto; margin: 0; }
+.ait-err { color: var(--danger); font-size: 12px; white-space: pre-wrap; }
+.ait-pre { white-space: pre-wrap; word-break: break-word; background: var(--surface-muted); border-radius: 8px; padding: 8px; font-size: 12px; }
+.ait-msg { max-width: 92%; padding: 8px 10px; border-radius: 12px; margin: 6px 0; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; }
+.ait-msg.user { background: var(--accent); color: var(--on-accent); margin-left: auto; }
+.ait-msg.assistant { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+.ait-chatbox { display: flex; gap: 6px; margin-top: 10px; }
+.ait-chatbox textarea { flex: 1; min-height: 44px; }
+.ait-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.ait-dot.ok { background: var(--success); }
+.ait-dot.degraded { background: var(--warning); }
+.ait-dot.down { background: var(--danger); }
+.ait-dot.unknown { background: var(--muted); }
+.ait-media-img { max-width: 100%; border-radius: 8px; margin-top: 6px; display: block; }
+.ait-media-chip { display: inline-block; margin-top: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); color: var(--text); font-size: 12px; text-decoration: none; }

@@ -1,0 +1,148 @@
+/* AItogether 主题 token 系统（规范见 docs/DESIGN.md）
+   切换主题只换 token，不改布局。默认主题：c-light（清爽浅色）。
+   新界面组件一律使用这些变量，禁止写死颜色/圆角。 */
+
+:root,
+[data-theme="c-light"] {
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --surface-muted: #f0efea;
+  --text: #1f2321;
+  --muted: #6b7280;
+  --border: #e7e5df;
+  --accent: #0e9f6e;
+  --on-accent: #ffffff;
+  --success: #0e9f6e;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --radius: 16px;
+  --shadow: 0 4px 24px rgba(31, 35, 33, 0.06);
+  --font: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --backdrop: none;
+}
+
+[data-theme="original"] {
+  --bg: #f2f2f2;
+  --surface: #ffffff;
+  --surface-muted: #ececec;
+  --text: #191919;
+  --muted: #888888;
+  --border: #e0e0e0;
+  --accent: #07c160;
+  --on-accent: #ffffff;
+  --success: #07c160;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --radius: 10px;
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  --font: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --backdrop: none;
+}
+
+[data-theme="a-glass"] {
+  --bg: linear-gradient(135deg, #1e3a8a 0%, #7e22ce 55%, #db2777 100%);
+  --surface: rgba(255, 255, 255, 0.1);
+  --surface-muted: rgba(255, 255, 255, 0.16);
+  --text: #ffffff;
+  --muted: #e2e8f0;
+  --border: rgba(255, 255, 255, 0.2);
+  --accent: #f0abfc;
+  --on-accent: #3b0764;
+  --success: #6ee7b7;
+  --warning: #fcd34d;
+  --danger: #fca5a5;
+  --radius: 20px;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  --font: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --backdrop: blur(20px);
+}
+
+[data-theme="d-ink-gold"] {
+  --bg: #0c0c0e;
+  --surface: #161618;
+  --surface-muted: #1e1e21;
+  --text: #f5f2ea;
+  --muted: #9c978c;
+  --border: #2a2a2e;
+  --accent: #c9a45c;
+  --on-accent: #171204;
+  --success: #7fb069;
+  --warning: #d9a441;
+  --danger: #d1603d;
+  --radius: 14px;
+  --shadow: 0 10px 36px rgba(0, 0, 0, 0.5);
+  --font: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --backdrop: none;
+}
+
+[data-theme="e-navy"] {
+  --bg: #0a1628;
+  --surface: #10203a;
+  --surface-muted: #16294a;
+  --text: #e8eef7;
+  --muted: #8fa3bf;
+  --border: #1f3a5f;
+  --accent: #38bdf8;
+  --on-accent: #082f49;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --radius: 14px;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+  --font: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --backdrop: none;
+}
+
+[data-theme="f-paper"] {
+  --bg: #f5efe6;
+  --surface: #fffbf3;
+  --surface-muted: #efe6d8;
+  --text: #3e2f23;
+  --muted: #8a7460;
+  --border: #e3d7c3;
+  --accent: #c05621;
+  --on-accent: #fff7ed;
+  --success: #5b7553;
+  --warning: #b7791f;
+  --danger: #b3402a;
+  --radius: 12px;
+  --shadow: 0 4px 18px rgba(62, 47, 35, 0.1);
+  --font: "Noto Serif SC", "Songti SC", serif;
+  --backdrop: none;
+}
+
+[data-theme="g-neon"] {
+  --bg: #070714;
+  --surface: #101024;
+  --surface-muted: #171733;
+  --text: #edebff;
+  --muted: #9d97c9;
+  --border: #2e2a5e;
+  --accent: #8b5cf6;
+  --on-accent: #ffffff;
+  --success: #22d3ee;
+  --warning: #facc15;
+  --danger: #fb7185;
+  --radius: 12px;
+  --shadow: 0 0 24px rgba(139, 92, 246, 0.35);
+  --font: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --backdrop: none;
+}
+
+[data-theme="h-fog"] {
+  --bg: #eef1f4;
+  --surface: #ffffff;
+  --surface-muted: #e4eaf0;
+  --text: #22303c;
+  --muted: #7a8a99;
+  --border: #d9e1e8;
+  --accent: #5b84ae;
+  --on-accent: #ffffff;
+  --success: #4c9a7d;
+  --warning: #c98f2d;
+  --danger: #c0453e;
+  --radius: 18px;
+  --shadow: 0 3px 16px rgba(34, 48, 60, 0.06);
+  --font: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --backdrop: none;
+}

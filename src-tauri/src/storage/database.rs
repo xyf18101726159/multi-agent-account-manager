@@ -33,12 +33,76 @@ struct Index {
 struct Database {
   connection: Connection,
   index: Index,
+  store_key: Option<[u8; 32]>,
+}
+
+/// 账号库敏感字段加密（改造清单第 22 项）：配置里的口令/令牌/密钥落盘密文，内存中保持明文。
+/// 说明：账号 Cookie 不在本存储内（位于各账号 WebView 资料目录，由系统 WebView 管理），
+/// 本存储真正的明文敏感面是下面这些配置字段。
+fn enc_field(key: &[u8; 32], value: &mut String) {
+  if !value.is_empty() && !value.starts_with("enc:v1:") {
+    if let Ok(enc) = crate::vault::encrypt_text(key, value) {
+      *value = enc;
+    }
+  }
+}
+
+fn dec_field(key: &[u8; 32], value: &mut String) {
+  if value.starts_with("enc:v1:") {
+    match crate::vault::decrypt_text(key, value) {
+      Ok(Some(plain)) => *value = plain,
+      // 密钥不符或密文损坏：绝不把密文当凭证使用，置空等待重新填写
+      _ => value.clear(),
+    }
+  }
+}
+
+fn encrypt_store_secrets(store: &mut AccountsStoreFile, key: [u8; 32]) {
+  let settings = &mut store.settings;
+  enc_field(&key, &mut settings.webdav.password);
+  enc_field(&key, &mut settings.webdav.auth_token);
+  enc_field(&key, &mut settings.browser_bridge.token);
+  enc_field(&key, &mut settings.local_mcp.token);
+  enc_field(&key, &mut settings.local_gateway.api_key);
+  for channel in &mut settings.im_channels {
+    enc_field(&key, &mut channel.wechat_bot_token);
+    enc_field(&key, &mut channel.qq_client_secret);
+  }
+  for server in &mut settings.mcp_servers {
+    enc_field(&key, &mut server.bearer_token);
+  }
+  for agent in &mut store.external_agents {
+    enc_field(&key, &mut agent.api_key);
+  }
+  enc_field(&key, &mut store.cloud_account.access_token);
+}
+
+fn decrypt_store_secrets(store: &mut AccountsStoreFile, key: Option<[u8; 32]>) {
+  let Some(key) = key else { return };
+  let settings = &mut store.settings;
+  dec_field(&key, &mut settings.webdav.password);
+  dec_field(&key, &mut settings.webdav.auth_token);
+  dec_field(&key, &mut settings.browser_bridge.token);
+  dec_field(&key, &mut settings.local_mcp.token);
+  dec_field(&key, &mut settings.local_gateway.api_key);
+  for channel in &mut settings.im_channels {
+    dec_field(&key, &mut channel.wechat_bot_token);
+    dec_field(&key, &mut channel.qq_client_secret);
+  }
+  for server in &mut settings.mcp_servers {
+    dec_field(&key, &mut server.bearer_token);
+  }
+  for agent in &mut store.external_agents {
+    dec_field(&key, &mut agent.api_key);
+  }
+  dec_field(&key, &mut store.cloud_account.access_token);
 }
 
 pub struct AccountStorage {
   database: Option<Mutex<Database>>,
   legacy: Option<PathBuf>,
   error: Option<String>,
+  store_key: Option<[u8; 32]>,
 }
 
 fn account_id(provider: &ProviderId, uuid: &str) -> String {
@@ -504,7 +568,7 @@ impl Database {
         (copy, index)
       }
       SCHEMA => Reader::load(&transaction, false)?,
-      _ => return Err("数据库版本不兼容，请使用更新版本的叠号".into()),
+      _ => return Err("数据库版本不兼容，请使用更新版本的AItogether".into()),
     };
     transaction.commit()?;
     connection.execute_batch("PRAGMA journal_mode=WAL;")?;
@@ -514,7 +578,7 @@ impl Database {
       }
       trim_cache(&mut store);
     }
-    let mut database = Self { connection, index };
+    let mut database = Self { connection, index, store_key: crate::vault::master_key_for_dir(directory).ok() };
     if recover_interrupted(&mut store) {
       database.save(&mut store, MessageWrites::All)?;
     }
@@ -528,7 +592,15 @@ impl Database {
     }
     let transaction = self.connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let writer = Writer { connection: &transaction, old: &self.index, next: Index::default(), messages };
-    let next = writer.write(store)?;
+    let mut encrypted;
+    let write_store: &AccountsStoreFile = if let Some(key) = self.store_key {
+      encrypted = store.clone();
+      encrypt_store_secrets(&mut encrypted, key);
+      &encrypted
+    } else {
+      store
+    };
+    let next = writer.write(write_store)?;
     transaction.commit()?;
     self.index = next;
     trim_cache(store);
@@ -540,9 +612,13 @@ impl AccountStorage {
   pub(super) fn open(legacy: &Path) -> (Self, AccountsStoreFile, Option<String>) {
     let directory = legacy.parent().unwrap_or_else(|| Path::new("."));
     match Database::open(directory) {
-      Ok((database, store)) => (
-        Self { database: Some(Mutex::new(database)), legacy: None, error: None }, store, None
-      ),
+      Ok((database, mut store)) => {
+        let key = crate::vault::master_key_for_dir(directory).ok();
+        decrypt_store_secrets(&mut store, key);
+        (
+          Self { database: Some(Mutex::new(database)), legacy: None, error: None, store_key: key }, store, None
+        )
+      },
       Err(error) => {
         let database = directory.join("accounts.db");
         let uninitialized = match database.try_exists() {
@@ -557,15 +633,17 @@ impl AccountStorage {
         if uninitialized && matches!(directory.join("accounts.json.bak").try_exists(), Ok(false)) {
           if let Ok(mut store) = read_legacy(legacy) {
             recover_interrupted(&mut store);
+            let key = crate::vault::master_key_for_dir(directory).ok();
+            decrypt_store_secrets(&mut store, key);
             return (
-              Self { database: None, legacy: Some(legacy.to_path_buf()), error: None }, store,
+              Self { database: None, legacy: Some(legacy.to_path_buf()), error: None, store_key: key }, store,
               Some(format!("数据迁移未完成，暂用原存储，下次启动自动重试：{error}")),
             );
           }
         }
         let notice = format!("无法加载本地账号数据，已停止写入并保留原文件：{error}");
         (
-          Self { database: None, legacy: None, error: Some(notice.clone()) },
+          Self { database: None, legacy: None, error: Some(notice.clone()), store_key: None },
           AccountsStoreFile::default(), Some(notice),
         )
       }
@@ -679,6 +757,11 @@ impl AccountStorage {
         .save(store, messages).map_err(|error| format!("保存本地数据失败：{error}"));
     }
     if let Some(legacy) = &self.legacy {
+      if let Some(key) = self.store_key {
+        let mut encrypted = store.clone();
+        encrypt_store_secrets(&mut encrypted, key);
+        return save_store_atomic(legacy, &encrypted);
+      }
       return save_store_atomic(legacy, store);
     }
     Err(self.error.clone().unwrap_or_else(|| "本地存储不可用".to_string()))

@@ -7,11 +7,11 @@ use tauri::Emitter;
 use url::Url;
 
 const LATEST_MANIFEST_URL: &str =
-  "https://github.com/ldjx7/multi-agent-account-manager/releases/latest/download/latest.json";
+  "https://github.com/xyf18101726159/multi-agent-account-manager/releases/latest/download/latest.json";
 const GITHUB_LATEST_API_URL: &str =
-  "https://api.github.com/repos/ldjx7/multi-agent-account-manager/releases/latest";
+  "https://api.github.com/repos/xyf18101726159/multi-agent-account-manager/releases/latest";
 const RELEASES_PAGE_URL: &str =
-  "https://github.com/ldjx7/multi-agent-account-manager/releases";
+  "https://github.com/xyf18101726159/multi-agent-account-manager/releases";
 const RAW_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
   Some(v) => v,
   None => "",
@@ -1189,10 +1189,10 @@ pub async fn open_external_url(app: &AppHandle, raw_url: &str) -> Result<(), Str
 }
 
 const COMMUNITY_QR_JSON_URL: &str =
-  "https://raw.githubusercontent.com/ldjx7/multi-agent-account-manager/main/community.json";
+  "";
 const COMMUNITY_DISCUSSIONS_URL: &str =
-  "https://github.com/ldjx7/multi-agent-account-manager/discussions";
-const COMMUNITY_TELEGRAM_URL: &str = "https://t.me/+MvesIGdQFGxiODk9";
+  "";
+const COMMUNITY_TELEGRAM_URL: &str = "";
 const MAX_QR_IMAGE_BYTES: usize = 2 * 1024 * 1024;
 static COMMUNITY_QR_CACHE: tokio::sync::OnceCell<
   tokio::sync::Mutex<Option<(std::time::Instant, CommunityQrInfo)>>,
@@ -1235,19 +1235,19 @@ struct RemoteCommunityConfig {
 
 fn fallback_community_qr() -> CommunityQrInfo {
   CommunityQrInfo {
-    title: "加入「叠号」AI交流群".to_string(),
-    subtitle: "问题反馈 · 许愿新 AI 平台适配 · 交流多账号玩法".to_string(),
+    title: String::new(),
+    subtitle: String::new(),
     qr_data_url: None,
     wechat_qr_data_url: None,
     qr2_data_url: None,
     wechat_qr2_data_url: None,
-    wechat_id: "550964438".to_string(),
-    qq_group2: "1138663613".to_string(),
-    telegram_url: COMMUNITY_TELEGRAM_URL.to_string(),
-    group_tip: "1/2群已满：QQ 可加 3群 1138663613，微信可扫码加入 4群 / 添加作者 QQ 550964438 或个人微信。".to_string(),
-    github_url: COMMUNITY_DISCUSSIONS_URL.to_string(),
+    wechat_id: String::new(),
+    qq_group2: String::new(),
+    telegram_url: String::new(),
+    group_tip: String::new(),
+    github_url: String::new(),
     updated_at: None,
-    source: "fallback".to_string(),
+    source: "disabled".to_string(),
   }
 }
 
@@ -1391,17 +1391,15 @@ pub async fn fetch_community_qr(force: bool) -> Result<CommunityQrInfo, String> 
     }
   }
 
-  let info = match load_remote_community_qr().await {
-    Ok(remote) => remote,
-    Err(_) => fallback_community_qr(),
-  };
+  let info = fallback_community_qr();
+  let _ = &force;
   let mut guard = cache_lock.lock().await;
   *guard = Some((std::time::Instant::now(), info.clone()));
   Ok(info)
 }
 
 const SPECIAL_THANKS_JSON_URL: &str =
-  "https://raw.githubusercontent.com/ldjx7/multi-agent-account-manager/main/thanks.json";
+  "";
 const MAX_THANKS_AVATAR_BYTES: usize = 512 * 1024;
 static SPECIAL_THANKS_CACHE: tokio::sync::OnceCell<
   tokio::sync::Mutex<Option<(std::time::Instant, SpecialThanksInfo)>>,
@@ -1581,7 +1579,7 @@ fn build_thanks_base(cfg: &RemoteThanksConfig, source: &str) -> SpecialThanksInf
       .as_deref()
       .map(str::trim)
       .filter(|s| !s.is_empty())
-      .unwrap_or("感谢每一位赞赏与支持「叠号」的朋友")
+      .unwrap_or("感谢每一位赞赏与支持「AItogether」的朋友")
       .to_string(),
     footer_tip: cfg
       .footer_tip
@@ -1605,29 +1603,17 @@ fn build_thanks_base(cfg: &RemoteThanksConfig, source: &str) -> SpecialThanksInf
 }
 
 fn fallback_special_thanks() -> SpecialThanksInfo {
-  let cfg = serde_json::from_str::<RemoteThanksConfig>(include_str!("../../thanks.json"))
-    .unwrap_or_default();
-  let mut info = build_thanks_base(&cfg, "fallback");
-  let map_plain = |entries: Vec<RemoteThanksEntry>| {
-    entries
-      .into_iter()
-      .filter(|e| !e.name.trim().is_empty())
-      .take(120)
-      .map(|e| SpecialThanksItem {
-        name: e.name.trim().chars().take(40).collect(),
-        avatar_data_url: None,
-        note: e
-          .note
-          .map(|s| s.trim().chars().take(80).collect::<String>())
-          .filter(|s| !s.is_empty()),
-      })
-      .collect()
-  };
-  info.qq = map_plain(cfg.qq);
-  info.wechat = map_plain(cfg.wechat);
-  info.alipay = map_plain(cfg.alipay);
-  info.binance = map_plain(cfg.binance);
-  info
+  SpecialThanksInfo {
+    title: String::new(),
+    subtitle: String::new(),
+    footer_tip: String::new(),
+    updated_at: None,
+    qq: Vec::new(),
+    wechat: Vec::new(),
+    alipay: Vec::new(),
+    binance: Vec::new(),
+    source: "disabled".to_string(),
+  }
 }
 
 fn parse_remote_thanks_config(val: serde_json::Value) -> Result<RemoteThanksConfig, String> {
@@ -1739,10 +1725,7 @@ pub async fn fetch_special_thanks(force: bool) -> Result<SpecialThanksInfo, Stri
     }
   }
 
-  let info = match load_remote_special_thanks().await {
-    Ok(remote) => remote,
-    Err(_) => fallback_special_thanks(),
-  };
+  let info = fallback_special_thanks();
   let mut guard = cache_lock.lock().await;
   *guard = Some((std::time::Instant::now(), info.clone()));
   Ok(info)
