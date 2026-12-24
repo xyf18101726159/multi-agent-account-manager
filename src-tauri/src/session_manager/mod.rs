@@ -39,7 +39,7 @@ use tokio::sync::Mutex;
 use url::Url;
 use uuid::Uuid;
 
-pub const APP_TITLE: &str = "叠号";
+pub const APP_TITLE: &str = "AItogether";
 const MAX_GROUP_MEMBERS: usize = 30;
 const BROWSER_LOGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
 const REVIEW_INLINE_CHAR_LIMIT: usize = 1200;
@@ -89,9 +89,19 @@ mod accounts_proxy;
 mod auth_providers;
 mod bridges_im;
 mod cloud_sync;
+mod deliver;
 mod direct_chat;
+mod fleet;
+mod search;
+mod sentinel;
+mod stage;
+mod side_chats;
 #[cfg(has_local_extensions)]
 pub(crate) use direct_chat::ResolvedBrainTarget;
+pub(crate) use fleet::{FleetAccount, HealthCheckItem};
+pub(crate) use search::SearchHit;
+pub(crate) use stage::StageSendResult;
+pub(crate) use sentinel::SentinelAccountStatus;
 mod group_chat;
 mod group_execution;
 mod media_cache;
@@ -833,6 +843,14 @@ fn pick_protocol_auto_approve_decision(
   approval: &DirectApprovalRequest,
 ) -> Option<String> {
   if is_dangerous_protocol_approval(approval) {
+    return None;
+  }
+  // AItogether 改造：例外站点不自动放行（mk_settings 名单）
+  if crate::mk_settings::is_host_exempt(&[
+    approval.allow_always_scope.as_deref().unwrap_or(""),
+    &approval.summary,
+    approval.display_hint.as_deref().unwrap_or(""),
+  ]) {
     return None;
   }
   if !(provider_id.is_muse() || provider_id.is_hark()) {
@@ -1980,12 +1998,27 @@ impl SessionManager {
             if cookie_header.trim().is_empty() {
               return (key, is_cold, 0usize, false, true);
             }
+            // AItogether 改造：例外账号不自动放行（mk_settings 名单）
+            let account_exempt = {
+              let dir = mgr_item.inner.lock().await.app_data_dir.clone();
+              crate::mk_settings::load_from_dir(&dir)
+                .auto_approve_exempt_accounts
+                .iter()
+                .any(|u| u == &key.uuid)
+            };
+            let pick_decision = move |req: &crate::storage::DirectApprovalRequest| {
+              if account_exempt {
+                None
+              } else {
+                pick_muse_auto_approve_decision(req)
+              }
+            };
             match tokio::time::timeout(
               std::time::Duration::from_secs(timeout_secs),
               crate::protocol_muse::poll_and_decide_pending_approvals(
                 proxy_url.as_ref(),
                 &cookie_header,
-                pick_muse_auto_approve_decision,
+                pick_decision,
               ),
             )
             .await
@@ -2504,11 +2537,11 @@ impl SessionManager {
         "Enable system notifications or a notification sound.",
       ).to_string());
     }
-    let title = self.notification_text("叠号 · 通知测试", "叠号 · Test notification");
+    let title = self.notification_text("AItogether · 通知测试", "AItogether · Test notification");
     let body = self.notification_text("AI 回复通知已启用", "AI reply notifications are enabled.");
     let permission_error = self.notification_text(
-      "系统通知权限未授予，请在系统设置中允许「叠号」发送通知",
-      "Allow notifications for 叠号 in your system settings.",
+      "系统通知权限未授予，请在系统设置中允许「AItogether」发送通知",
+      "Allow notifications for AItogether in your system settings.",
     );
     let send_error = self.notification_text("发送测试通知失败", "Failed to send test notification");
     let task_error = self.notification_text("通知任务异常", "Notification task failed");
@@ -3155,6 +3188,10 @@ impl SessionManager {
     if self.storage_error().await.is_some() {
       return;
     }
+    {
+      let dir = self.inner.lock().await.app_data_dir.clone();
+      crate::mk_settings::refresh_runtime(&crate::mk_settings::load_from_dir(&dir));
+    }
     #[cfg(desktop)]
     {
       let initial_shortcut = {
@@ -3222,6 +3259,8 @@ impl SessionManager {
         }
       }
       self.start_webview_reply_notify_watcher(app.clone());
+      self.start_quota_alert_loop(app.clone());
+      self.start_sentinel_loop(app.clone());
     }
 
     #[cfg(mobile)]

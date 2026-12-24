@@ -1914,6 +1914,14 @@ impl SessionManager {
         } else {
           target_members
         };
+        // AItogether 改造：自动化行为总开关，默认关（见 mk_settings.rs）
+        let mk_settings = crate::mk_settings::load_from_dir(&locked.app_data_dir);
+        if !mk_settings.auto_select_by_quota_enabled
+          && active_template.is_none()
+          && auto_channels.as_ref().is_some_and(|v| !v.is_empty())
+        {
+          return Err("按额度自动选号已被「AItogether 设置」关闭：请直接指定发言账号，或先在设置中打开该开关".to_string());
+        }
         let (resolved_targets, resolved_auto_channels) = if active_template.is_some() {
           (effective_target_members, None)
         } else {
@@ -1977,6 +1985,12 @@ impl SessionManager {
         locked.store.group_chats[g_idx].messages.push(user_msg);
 
         let total_targets = target_accounts.len();
+        if !mk_settings.smart_dispatch_enabled
+          && workflow_mode == GroupWorkflowMode::Commander
+          && !has_explicit_targets
+        {
+          return Err("智能派活（指挥模式）已被「AItogether 设置」关闭：请直接指定账号发言，或先在设置中打开该开关".to_string());
+        }
         let starts_commander = workflow_mode == GroupWorkflowMode::Commander && !has_explicit_targets;
         let first_owner_pair = target_accounts
           .first()
